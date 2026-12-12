@@ -1,16 +1,15 @@
-from ConsoleListInterface import cls, moveCursor
-from threading import Thread
+from ConsoleListInterface import MenuInterface, cls, moveCursor
+from backend._RemoteController import RemoteController # type: ignore
+from timeit import default_timer as timer
 from readchar import readkey, key
 from termcolor import colored
-from timeit import default_timer as timer
-from time import sleep
+from threading import Thread
 from random import random
-from tqdm import tqdm 
-import cursor
+from time import sleep
+from tqdm import tqdm
 import os
 
 
-# SCREEN_SIZE = (105, 25)
 WIDTH = 65
 HEIGHT = 15
 
@@ -41,7 +40,6 @@ def move_player(speed):
                 if not (1 <= new_player_x and new_player_x <= WIDTH):
                     continue
                 
-                # map[player_y][player_x] = colored(' ', 'green', 'on_cyan')
                 moveCursor(player_y + 1, player_x + 1)
                 print(colored(' ', 'green', 'on_cyan'))
                 player_x = new_player_x
@@ -50,14 +48,11 @@ def move_player(speed):
 
                 errors()
 
-                # map[player_y][player_x] = colored('o', 'green', 'on_cyan')
                 moveCursor(player_y + 1, player_x + 1)
                 print(colored('o', 'green', 'on_cyan'))
 
                 time_x = timer()
 
-                # print_map()
-                # print(speed)
         except:
             pass
 
@@ -67,7 +62,6 @@ def move_player(speed):
                 if not (1 <= new_player_y and new_player_y <= HEIGHT):
                     continue
                 
-                # map[player_y][player_x] = colored(' ', 'green', 'on_cyan')
                 moveCursor(player_y + 1, player_x + 1)
                 print(colored(' ', 'green', 'on_cyan'))
                 player_y = new_player_y
@@ -76,35 +70,17 @@ def move_player(speed):
 
                 errors()
 
-                # map[player_y][player_x] = colored('o', 'green', 'on_cyan')
                 moveCursor(player_y + 1, player_x + 1)
                 print(colored('o', 'green', 'on_cyan'))
 
                 time_y = timer()
 
-                # print_map()
-                # print(speed)
         except:
             pass
 
 
-def print_map(errors=True):
-    cls()
-    if errors:
-        if random() < 0.1:
-            connected = False
-            while not connected:
-                for _ in tqdm(range(100), colored("Attempting to re-establish connection", "yellow")):
-                    sleep(0.1)
-                    if 0.95 < random():
-                        connected = True
-                        break
-
-            cls()
-        else:
-            sleep(random() * 0.5)
-
-    print('\n'.join([''.join(line) for line in map]))
+def map_str():
+    return '\n'.join([''.join(line) for line in map])
 
 
 def errors():
@@ -125,8 +101,9 @@ def errors():
         sleep(random() * 0.5)
 
 
-def main():
-    cursor.hide()
+def play_game():
+    cls()
+    moveCursor(0, 0)
 
     map[player_y][player_x] = colored('o', 'green', 'on_cyan')
 
@@ -139,7 +116,7 @@ def main():
     move_thread = Thread(target=move_player, args=(speed, ))
     move_thread.start()
 
-    print_map(errors=False)
+    print(map_str())
     while True:
         command = readkey()
 
@@ -152,25 +129,30 @@ def main():
             speed['x'] += DIRECTIONS[command][1]
             speed['y'] += DIRECTIONS[command][0]
 
-            moveCursor(HEIGHT+3, 0)
+            moveCursor(HEIGHT+4, 0)
             print(speed)
 
-            # map[player_y][player_x] = colored(' ', 'green', 'on_cyan')
-            # # moveCursor(player_y + 1, player_x + 1)
-            # # print(colored(' ', 'green', 'on_cyan'))
 
-            # player_x += DIRECTIONS[command][1]
-            # player_y += DIRECTIONS[command][0]
+def main():
+    rc = RemoteController((0, 0), 5.04)
+    
+    # menu = MenuInterface({"\nRemote Controller": {"Search": None, "Settings": {}, "Exit": None}}, limits={MenuInterface.BOTTOM: HEIGHT - 1, MenuInterface.RIGHT: WIDTH - 1}, 
+    #                      submenuColor="white", optionColor="white", pointerColor="light_grey", bgColor="on_cyan", edgeColor="light_blue")
 
-            # player_x = min(max(1, player_x), WIDTH)
-            # player_y = min(max(1, player_y), HEIGHT)
+    # menu.disableHelpPage()
 
-            # map[player_y][player_x] = colored('o', 'green', 'on_cyan')
-            # # moveCursor(player_y + 1, player_x + 1)
-            # # print(colored('o', 'green', 'on_cyan'))
+    # while True:
+    #     path = menu.interactWithMenu()
 
-            # cls()
-            # print_map()
+    #     if not path:
+    #         continue
+
+    #     if path[0] == "Search":
+    #         menu.separateInteraction(function=play_game, startAtTop=True)
+
+    #     if path[0] in [key.ESC, key.BACKSPACE, "Exit"]:
+    #         menu.exitInterface()
+    #         return
 
 
 if __name__=="__main__":
