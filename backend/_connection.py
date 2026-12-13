@@ -1,5 +1,4 @@
 from backend._sockets import get_socket_from_coords, send_bytes, recv_bytes # type: ignore
-from timeit import default_timer as timer
 from time import sleep
 
 

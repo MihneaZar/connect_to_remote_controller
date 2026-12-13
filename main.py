@@ -4,11 +4,17 @@ from timeit import default_timer as timer
 from readchar import readkey, key
 from termcolor import colored
 from threading import Thread
+from tendo import singleton
 from random import random
 from time import sleep
 from tqdm import tqdm
 import os
 
+try:
+    singleton.SingleInstance()
+except singleton.SingleInstanceException:
+    print(colored("Only one instance of the Remote Controller program can be run at a time.", "red"))
+    quit()
 
 WIDTH = 62
 HEIGHT = 19
