@@ -10,8 +10,8 @@ from tqdm import tqdm
 import os
 
 
-WIDTH = 65
-HEIGHT = 15
+WIDTH = 62
+HEIGHT = 19
 
 DIRECTIONS = {
     key.UP:    (-1,  0),
@@ -21,7 +21,7 @@ DIRECTIONS = {
 }
 
 # map is a WIDTHxHEIGHT matrix, to make changing specific chars easier
-map = [['┌'] + WIDTH * ['─'] + ['┐']] + [['│'] + WIDTH * [colored(' ', on_color='on_cyan')] + ['│'] for _ in range(HEIGHT)] + [['└'] + WIDTH * ['─'] + ['┘']]
+map = [['┌'] + (WIDTH) * ['─'] + ['┐']] + [['│'] + (WIDTH) * [colored(' ', on_color='on_cyan')] + ['│'] for _ in range(HEIGHT)] + [['└'] + (WIDTH) * ['─'] + ['┘']]
 player_x = WIDTH//2 + 1
 player_y = HEIGHT//2 + 1
 
@@ -134,25 +134,29 @@ def play_game():
 
 
 def main():
-    rc = RemoteController((0, 0), 5.04)
+    # rc = RemoteController("test")
+
+    screenScale = RemoteController.getScale()
+    screenScale = (screenScale[0] - 3, screenScale[1] + 2) # arbitrary values so that the screen and map interfaces align
     
-    # menu = MenuInterface({"\nRemote Controller": {"Search": None, "Settings": {}, "Exit": None}}, limits={MenuInterface.BOTTOM: HEIGHT - 1, MenuInterface.RIGHT: WIDTH - 1}, 
-    #                      submenuColor="white", optionColor="white", pointerColor="light_grey", bgColor="on_cyan", edgeColor="light_blue")
+    menu = MenuInterface({"\nRemote Controller": {"Search": None, "Settings": {}, "Exit": None}}, limits={MenuInterface.BOTTOM: screenScale[0] + 5, MenuInterface.RIGHT: screenScale[1]}, 
+                         submenuColor="white", optionColor="white", pointerColor="light_grey", bgColor="on_cyan", edgeColor="light_blue")
 
-    # menu.disableHelpPage()
+    menu.disableHelpPage()
 
-    # while True:
-    #     path = menu.interactWithMenu()
+    while True:
+        path = menu.interactWithMenu()
 
-    #     if not path:
-    #         continue
+        if not path:
+            continue
 
-    #     if path[0] == "Search":
-    #         menu.separateInteraction(function=play_game, startAtTop=True)
+        if path[0] == "Search":
+            # menu.separateInteraction(function=play_game, startAtTop=True, printEdges=False)
+            menu.separateInteraction(function=lambda: RemoteController("test"), startAtTop=True, printEdges=False)
 
-    #     if path[0] in [key.ESC, key.BACKSPACE, "Exit"]:
-    #         menu.exitInterface()
-    #         return
+        if path[0] in [key.ESC, key.BACKSPACE, "Exit"]:
+            menu.exitInterface()
+            return
 
 
 if __name__=="__main__":

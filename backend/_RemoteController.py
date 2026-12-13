@@ -1,5 +1,7 @@
 from backend._connection import ping, handshake, PING_SUCCESS, HAND_SUCCESS # type: ignore
-from numpy import arange, sin, cos
+from ConsoleListInterface import cls, moveCursor, waitForEnter
+from termcolor import colored
+from time import sleep
 from tqdm import tqdm
 
 class RemoteController:
@@ -7,65 +9,150 @@ class RemoteController:
     
     """
 
-    # full range of latitude
-    _LAT_RANGE = (-90, 90)
-    _LAT_DIFF  = 180
-    # full range of longitude
-    _LONG_RANGE = (0, 360)
-    _LONG_DIFF  = 360
-
-    # RC search range increment (in % of total latitude/longitude)
-    _SEARCH_RANGE_INC = 1
-    # RC search radius increment (in degrees)
-    _SEARCH_RADIUS_INC = 5.0
-    # precisison of RC search, in no. of decimals
-    _SEARCH_PRECISION = 2
-
     # scaling for the map interface 
-    _WIDTH_SCALE  = 13
-    _HEIGHT_SCALE = 5
+    _HEIGHT_SCALE = 18
+    _WIDTH_SCALE  = 60
 
-    def __init__(self, searchCoords: tuple[float, float], searchRange: float = 5.0):
-        """Searches for Remote Controller in the provided search area and establishes connection.
-        The larger the search area, the more likely to find a Remote Controller. 
-        However, search time increases exponentially with searchRange. 
+    # position for displaying information
+    _INFO_POS = _HEIGHT_SCALE + 4
+
+    # for printing the map interface
+    # map edges
+    _TOP_LEFT     = colored('┌', "light_blue") 
+    _TOP_RIGHT    = colored('┐', "light_blue")
+    _BOTTOM_LEFT  = colored('└', "light_blue")
+    _BOTTOM_RIGHT = colored('┘', "light_blue")
+    _HORIZONTAL   = colored('─', "light_blue")
+    _VERTICAL     = colored('│', "light_blue")
+
+    # map objects
+    _EMPTY       = colored(' ', on_color="on_cyan")
+    _EMPTY_SCAN  = colored(' ', on_color="on_light_green")
+    _EMPTY_FOUND = colored(' ', on_color="on_green")
+
+    # range of scannin for remote controllers
+    _SCAN_RANGE = 6
+
+
+    @staticmethod
+    def getScale():
+        """Get scale of map interface.
+        
+        Returns:
+            (int, int): touple with scaling of height and width.
+
+        """
+        return ((RemoteController._HEIGHT_SCALE, RemoteController._WIDTH_SCALE))
+
+
+    def __init__(self, sectorCode: str):
+        """Searches for a Remote Controller in the provided sector.
         
         Args:
-            searchCoords ((float, float)): central coordinates (latitude and longitude) for the search.
-            searchRange (float): relative range for the search (in % of total planet latitude and longitude).
+            sectorCode (str): code of sector in which to search for Remote Controller.
 
         Returns:
-            A RemoteController object for the controller found if successful,
+            A RemoteController object for if a sector controller is found,
             or None if search failed.
 
         """
+        self._sectorCode = sectorCode
 
-        # rounding range to set precision
-        searchRange = round(searchRange, self._SEARCH_PRECISION)
+        # print blank map
+        self._printMap()
 
-        rcFound = False
+        moveCursor(self._INFO_POS, 0)
+        print('Scanning...')
 
-        # range search for latitude and longitude, whilst remaining in the valid full range
-        latSearch  = (max(searchCoords[0] - searchRange * self._LAT_DIFF / 100, self._LAT_RANGE[0]), min(searchCoords[0] + searchRange * self._LAT_DIFF, self._LAT_RANGE[1]))
-        longSearch = (max(searchCoords[1] - searchRange * self._LONG_DIFF / 100, self._LONG_RANGE[0]), min(searchCoords[1] + searchRange * self._LONG_DIFF, self._LONG_RANGE[1]))
+        # search sector in chuncks of size {_SCAN_RANGE}x{_SCAN_RANGE}
+        for x in range(1, self._HEIGHT_SCALE + 1, self._SCAN_RANGE):
+            for y in range(1, self._WIDTH_SCALE + 1, self._SCAN_RANGE):
+                self._coords = self._searchZone((x, y))
 
-        for lat in tqdm(arange(latSearch[0], latSearch[1], self._SEARCH_RANGE_INC)):
-            for long in arange(longSearch[0], longSearch[1], self._SEARCH_RANGE_INC):
-                rcCoords = (lat, long)
+                # coordinates found, stop search
+                if self._coords:
+                    print(f"RC found in sector '{self._sectorCode}' at coordinates ({self._coords[0]}, {self._coords[1]})")
+                    break
 
-                # ping successful, attempt handshake
-                if ping(rcCoords) == PING_SUCCESS:
-                    print(f"\nRC found at {rcCoords[0]:{self._SEARCH_PRECISION}};{rcCoords[1]:{self._SEARCH_PRECISION}}.")
-                    if handshake(rcCoords) == HAND_SUCCESS:
-                        self._coords = rcCoords
-                        rcFound = True
-                        break
-
-            if rcFound:
+            if self._coords:
                 break
 
-        # # console interface size of map based on range of controller
-        # self._mapWidth  = int(range * self._WIDTH_SCALE)
-        # self._mapHeight = int(range * self._HEIGHT_SCALE)
+        print("Press enter to continue.", end='', flush=True)
+        waitForEnter()
 
-        # self._name = 
+
+    def _printMap(self):
+        """Function that prints the map edges and background."""
+        cls()
+        moveCursor(0, 0)
+
+        # top edge
+        print(self._TOP_LEFT + self._WIDTH_SCALE * self._HORIZONTAL + self._TOP_RIGHT)
+
+        # horizontal edges and background
+        for _ in range(self._HEIGHT_SCALE):
+            print(self._VERTICAL + self._WIDTH_SCALE * self._EMPTY + self._VERTICAL)
+
+        # bottom edge
+        print(self._BOTTOM_LEFT + self._WIDTH_SCALE * self._HORIZONTAL + self._BOTTOM_RIGHT, end='', flush=True)
+
+
+    def _searchZone(self, coords: tuple[int, int]):
+        """Search zone starting at given coordinates in the sector for a Remote Controller.
+
+        Args:
+            coords ((int, int)): start coordinates of scan.
+
+        Returns:
+            (int, int): coordinates of found Remote Controller if search is successful, otherwse None.
+        
+        """
+
+        # print scan area
+        for pos in range(1, self._SCAN_RANGE + 1):
+            moveCursor(coords[0] + pos, coords[1] + 1)
+            print(self._SCAN_RANGE * self._EMPTY_SCAN)
+
+        # search in scan area
+        for rcx in range(coords[0], coords[0] + self._SCAN_RANGE):
+            for rcy in range(coords[1], coords[1] + self._SCAN_RANGE):
+                # print current coordinates being checked
+                moveCursor(self._INFO_POS + 1, 0)
+                print(str({"scanx": rcx, "scany": rcy}) + ' ') # extra space to clear previous output
+
+                # first, check ping response
+                if ping(self._sectorCode, (rcx, rcy)) == PING_SUCCESS:
+                    # print coordinates of ping and highlight on map interface
+
+                    moveCursor(rcx + 1, rcy + 1)
+                    print(self._EMPTY_FOUND)
+
+                    moveCursor(self._INFO_POS + 2, 0)
+
+                    # attempt connection handshake 
+                    if handshake(self._sectorCode, (rcx, rcy)) == HAND_SUCCESS:
+                        
+                        # connection established, return coordinates
+                        return (rcx, rcy)
+                    else:
+                        # clear highlight
+                        moveCursor(rcx + 1, rcy + 1)
+                        print(self._EMPTY_SCAN)
+
+                        # clear scann coordinates output 
+                        # moveCursor(self._INFO_POS + 1, 0)
+                        # print(len(str({"scanx": rcx, "scany": rcy})) * ' ')
+
+                        # # clear handshake output
+                        moveCursor(self._INFO_POS + 2, 0)
+                        print(' ' * len("Handshake attempt") + 3 * ('\n' + ' ' * len("pingx: ping successful")))
+
+                # moveCursor(self._INFO_POS + 1, 0)
+                # print(len(str({"scanx": rcx, "scany": rcy})) * ' ')
+
+        # clear scan area
+        for pos in range(1, self._SCAN_RANGE + 1):
+            moveCursor(coords[0] + pos, coords[1] + 1)
+            print(self._SCAN_RANGE * self._EMPTY)
+
+        return None
