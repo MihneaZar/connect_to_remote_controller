@@ -1,5 +1,6 @@
 from backend._connection import ping, handshake, PING_SUCCESS, HAND_SUCCESS # type: ignore
 from ConsoleListInterface import cls, moveCursor, waitForEnter
+from backend._data import read_data, write_data # type: ignore
 from termcolor import colored
 from time import sleep
 from tqdm import tqdm
@@ -57,6 +58,11 @@ class RemoteController:
 
         """
         self._sectorCode = sectorCode
+
+        write_data({})
+
+        # reading existing data
+        data = read_data()
 
         # print blank map
         self._printMap()

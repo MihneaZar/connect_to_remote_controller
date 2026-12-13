@@ -11,7 +11,7 @@ from tqdm import tqdm
 import os
 
 try:
-    singleton.SingleInstance()
+    me = singleton.SingleInstance()
 except singleton.SingleInstanceException:
     print(colored("Only one instance of the Remote Controller program can be run at a time.", "red"))
     quit()
@@ -140,7 +140,7 @@ def play_game():
 
 
 def main():
-    # rc = RemoteController("test")
+    rc = RemoteController("test")
 
     screenScale = RemoteController.getScale()
     screenScale = (screenScale[0] - 3, screenScale[1] + 2) # arbitrary values so that the screen and map interfaces align
