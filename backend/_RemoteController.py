@@ -4,11 +4,14 @@ from backend._data import read_data, write_data # type: ignore
 from termcolor import colored
 from time import sleep
 from tqdm import tqdm
+import cursor
 
 class RemoteController:
     """Class for the Remote Controller.
     
     """
+
+    NO_RC = "no rc found"
 
     # scaling for the map interface 
     _HEIGHT_SCALE = 18
@@ -34,6 +37,11 @@ class RemoteController:
     # range of scannin for remote controllers
     _SCAN_RANGE = 6
 
+    class SectorLostError(Exception):
+        """Error for when a Remote Controller is being searched in a sector marked as lost."""
+
+    class NoRCFoundError(Exception):
+        """Error for when no Remote Controller is found in the given sector."""
 
     @staticmethod
     def getScale():
@@ -57,15 +65,23 @@ class RemoteController:
             or None if search failed.
 
         """
-        self._sectorCode = sectorCode
-
-        write_data({})
-
         # reading existing data
         data = read_data()
 
+        if sectorCode in data and data[sectorCode] is None:
+
+            print("Sector already marked as lost.")
+            print("Press enter to continue.")
+            waitForEnter()
+
+            raise self.SectorLostError
+
+        self._sectorCode = sectorCode
+
         # print blank map
         self._printMap()
+
+        cursor.hide() # menu interface should do it, but just in case
 
         moveCursor(self._INFO_POS, 0)
         print('Scanning...')
@@ -82,6 +98,18 @@ class RemoteController:
 
             if self._coords:
                 break
+
+        if not self._coords:
+            data[sectorCode] = None
+
+            write_data(data)
+
+            moveCursor(self._INFO_POS + 2, 0)
+            print("No Remote Controller found. Sector marked as lost.")
+            print("Press enter to continue.")
+            waitForEnter()
+
+            raise self.NoRCFoundError
 
         print("Press enter to continue.", end='', flush=True)
         waitForEnter()

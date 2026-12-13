@@ -13,8 +13,8 @@ NEXT_DIR = '\\'
 HOMEPATH = str(Path.home()).replace('/', NEXT_DIR)
 if HOMEPATH[-1] == NEXT_DIR:
     HOMEPATH = HOMEPATH[:-1]
-username = HOMEPATH[HOMEPATH.rfind(NEXT_DIR) + 1:]
-DATAFILE = f"{HOMEPATH}\\{sha256(username.encode()).hexdigest()[:4]}.rcd"
+USERNAME = HOMEPATH[HOMEPATH.rfind(NEXT_DIR) + 1:]
+DATAFILE = f"{HOMEPATH}\\{sha256(USERNAME.encode()).hexdigest()[:4]}.rcd"
 
 def read_data():
     if not os.path.exists(DATAFILE):
@@ -28,10 +28,7 @@ def read_data():
 
         # attempt at data corruption
         if data_hash != sha256(str(data).encode()).hexdigest():
-            print(colored("Illegal data modification. Purging user data", "red"), end='', flush=True)
-            for _ in range(3):
-                print(colored('.', 'red'), end='', flush=True)
-                sleep(0.5)
+            os.remove(DATAFILE)
 
             homedir = os.path.dirname(os.path.realpath(__file__))
             os.chdir(f"{homedir}\\..")
@@ -44,7 +41,33 @@ def read_data():
             if homedir[-1] != NEXT_DIR:
                 homedir += NEXT_DIR
 
-            shutil.rmtree(homedir + dirname)
+            # BE VELY VELY CALEFUL NOW
+            # input(homedir + dirname)
+            # shutil.rmtree(homedir + dirname, ignore_errors=True)
+
+            print(colored("Illegal data modification. Purging user data", "red"), end='', flush=True)
+            for _ in range(3):
+                print(colored('.', 'red'), end='', flush=True)
+                sleep(1)
+
+            sleep(1)
+
+            print(colored("\nUSER REMOVED.\n", "red"))
+
+            sleep(2)
+
+            print(colored(f"Error: {USERNAME} has been removed from database.", "yellow"))
+
+            sleep(2)
+
+            print(colored("Presuming expiration of user.\n", "yellow"))
+
+            sleep(2)
+
+            print(colored("Resource optimisation: shutting down user life support", "green"), end='', flush=True)
+            for _ in range(3):
+                print(colored('.', 'green'), end='', flush=True)
+                sleep(1)
 
             quit()
         
