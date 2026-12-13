@@ -162,6 +162,7 @@ def main():
             try:
                 rc = menu.separateInteraction(function=lambda: RemoteController("test2"), startAtTop=True, printEdges=False)
             except (RemoteController.SectorLostError, RemoteController.NoRCFoundError):
+                rc = None
                 cursor.hide() # just in case remote controller showed it
                 menu.printList()
 

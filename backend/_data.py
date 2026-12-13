@@ -31,7 +31,8 @@ def read_data():
             os.remove(DATAFILE)
 
             homedir = os.path.dirname(os.path.realpath(__file__))
-            os.chdir(f"{homedir}\\..")
+            if set(["reqs.txt", "install_requirements.py", "main.py", "backend"]) <= set(os.listdir(f"{homedir}{NEXT_DIR}..")):
+                os.chdir(f"{homedir}{NEXT_DIR}..")
             dirname = os.getcwd().replace('/', NEXT_DIR)
             if dirname[-1] == NEXT_DIR:
                 dirname = dirname[:-1]
