@@ -1,7 +1,8 @@
-from backend._connection import ping, handshake, PING_SUCCESS, HAND_SUCCESS # type: ignore
-from ConsoleListInterface import cls, moveCursor, waitForEnter
-from backend._data import read_data, write_data # type: ignore
+from ._connection import ping, handshake, test_connection, PING_SUCCESS, HAND_SUCCESS # type: ignore
+from ConsoleListInterface import ConsoleListInterface, cls, moveCursor, waitForEnter
+from ._data import read_data, write_data # type: ignore
 from termcolor import colored
+from readchar import key
 from time import sleep
 from tqdm import tqdm
 import cursor
@@ -43,6 +44,9 @@ class RemoteController:
     class NoRCFoundError(Exception):
         """Error for when no Remote Controller is found in the given sector."""
 
+    class UserRefusalError(Exception):
+            """Error for when user refuses to utilise an inferior Remote Controller."""
+
     @staticmethod
     def getScale():
         """Get scale of map interface.
@@ -83,36 +87,59 @@ class RemoteController:
 
         cursor.hide() # menu interface should do it, but just in case
 
-        moveCursor(self._INFO_POS, 0)
-        print('Scanning...')
+        # moveCursor(self._INFO_POS, 0)
+        # print('Scanning...')
 
-        # search sector in chuncks of size {_SCAN_RANGE}x{_SCAN_RANGE}
-        for x in range(1, self._HEIGHT_SCALE + 1, self._SCAN_RANGE):
-            for y in range(1, self._WIDTH_SCALE + 1, self._SCAN_RANGE):
-                self._coords = self._searchZone((x, y))
+        # # search sector in chuncks of size {_SCAN_RANGE}x{_SCAN_RANGE}
+        # for x in range(1, self._HEIGHT_SCALE + 1, self._SCAN_RANGE):
+        #     for y in range(1, self._WIDTH_SCALE + 1, self._SCAN_RANGE):
+        #         self._coords = self._searchZone((x, y))
 
-                # coordinates found, stop search
-                if self._coords:
-                    print(f"RC found in sector '{self._sectorCode}' at coordinates ({self._coords[0]}, {self._coords[1]})")
-                    break
+        #         # coordinates found, stop search
+        #         if self._coords:
+        #             print(f"RC found in sector '{self._sectorCode}' at coordinates ({self._coords[0]}, {self._coords[1]})")
+        #             break
 
-            if self._coords:
-                break
+        #     if self._coords:
+        #         break
 
-        if not self._coords:
+        # if not self._coords:
+        #     data[sectorCode] = None
+
+        #     write_data(data)
+
+        #     moveCursor(self._INFO_POS + 2, 0)
+        #     print("No Remote Controller found. Sector marked as lost.")
+        #     print("Press enter to continue.")
+        #     waitForEnter()
+
+        #     raise self.NoRCFoundError
+
+        # print("Press enter to proceed with connection test.", end='', flush=True)
+        # waitForEnter()
+
+        self._coords = (1, 1)
+
+        # test connection to remote controller
+        cls()
+        connectionInfo = test_connection(self._sectorCode, self._coords)
+        self._connectionFailRate = connectionInfo[0] / 10
+        self._MTTR = connectionInfo[1]
+        moveCursor(3, 1)
+        print(f"Connection strength: {100 - connectionInfo[0] * 10}%\nMTTR: {self._MTTR} attempt{'s' if self._MTTR != 1 else ''}\n")
+        print(f"Connection assesment: {self._assessConnection()}")
+        print("Continue with this Remote Controller? Selecting 'No' will mark sector as lost.")
+
+        rebindCommands = {command: None for command in ConsoleListInterface.getInternalCommands() if command not in [key.UP, key.DOWN, key.LEFT, key.RIGHT]}
+        _, choice = ConsoleListInterface(["Yes", "No"], [key.ENTER], limits={ConsoleListInterface.TOP: 8}, shownColumns=1, rebindCommands=rebindCommands, disableHelp=True, clearOnPrintList=False).interact()
+
+        if choice == 1:
+            moveCursor(11, 1)
+            print(f"Sector {self._sectorCode} marked as lost.")
             data[sectorCode] = None
-
             write_data(data)
 
-            moveCursor(self._INFO_POS + 2, 0)
-            print("No Remote Controller found. Sector marked as lost.")
-            print("Press enter to continue.")
-            waitForEnter()
-
-            raise self.NoRCFoundError
-
-        print("Press enter to continue.", end='', flush=True)
-        waitForEnter()
+            raise self.UserRefusalError
 
 
     def _printMap(self):
@@ -190,3 +217,18 @@ class RemoteController:
             print(self._SCAN_RANGE * self._EMPTY)
 
         return None
+
+
+    def _assessConnection(self):
+        """Asses quality of Remote Controller based on connection strength and MTTR.
+        
+        Returns:
+            str: assessment of RC (strong, stable, or weak).
+
+        """
+
+        if self._connectionFailRate <= 0.2 and self._MTTR <= 2:
+            return colored("strong", "green")
+        if self._connectionFailRate <= 0.4 and self._MTTR <= 4:
+            return colored("moderate", "yellow")
+        return colored("weak", "red")

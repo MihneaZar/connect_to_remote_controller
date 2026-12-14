@@ -1,5 +1,5 @@
 from ConsoleListInterface import MenuInterface, cls, moveCursor
-from backend._RemoteController import RemoteController # type: ignore
+from backend._RemoteController import RemoteController 
 from timeit import default_timer as timer
 from readchar import readkey, key
 from termcolor import colored
@@ -160,8 +160,8 @@ def main():
         if path[0] == "Search":
             # menu.separateInteraction(function=play_game, startAtTop=True, printEdges=False)
             try:
-                rc = menu.separateInteraction(function=lambda: RemoteController("test2"), startAtTop=True, printEdges=False)
-            except (RemoteController.SectorLostError, RemoteController.NoRCFoundError):
+                rc = menu.separateInteraction(function=lambda: RemoteController("testing"), startAtTop=True, printEdges=False)
+            except (RemoteController.SectorLostError, RemoteController.NoRCFoundError, RemoteController.UserRefusalError):
                 rc = None
                 cursor.hide() # just in case remote controller showed it
                 menu.printList()
