@@ -1,11 +1,13 @@
-from ._connection import ping, handshake, test_connection, PING_SUCCESS, HAND_SUCCESS # type: ignore
+from ._connection import ping, handshake, test_connection, PING_SUCCESS, HAND_SUCCESS
 from ConsoleListInterface import ConsoleListInterface, cls, moveCursor, waitForEnter
-from ._data import read_data, write_data # type: ignore
-from termcolor import colored
+from ._data import read_data, write_data
 from readchar import readkey, key
+from termcolor import colored
+from threading import Thread
 from time import sleep
 from tqdm import tqdm
 import cursor
+import queue
 
 class RemoteController:
     """Class for the Remote Controller.
@@ -74,6 +76,9 @@ class RemoteController:
     class UnknownDirectionError(Exception):
         """Error for unknown direction (for move-related arguments). Raise if argument is not one of key.UP/key.DOWN/key.LEFT/key.RIGHT."""
 
+    class PrintQueueError(Exception):
+        """Error for wrong format of self._printQueue info."""
+
     @staticmethod
     def getScale():
         """Get scale of map interface.
@@ -97,9 +102,9 @@ class RemoteController:
 
         """
         # reading existing data
-        data = read_data()
+        self._data = read_data()
 
-        if sectorCode in data and data[sectorCode] is None:
+        if sectorCode in self._data and self._data[sectorCode] is None:
 
             print("Sector already marked as lost.")
             print("Press enter to continue.")
@@ -109,62 +114,65 @@ class RemoteController:
 
         self._sectorCode = sectorCode
 
+        self._connectionFailRate = 0.2
+        self._MTTR = 2
+
+        # cursor.hide() # menu interface should do it, but just in case
+
         # print blank map
-        self._printMap()
+        # self._printMap()
 
-        cursor.hide() # menu interface should do it, but just in case
+        # moveCursor(self._INFO_POS, 0)
+        # print('Scanning...')
 
-        moveCursor(self._INFO_POS, 0)
-        print('Scanning...')
+        # # search sector in chuncks of size {_SCAN_RANGE}x{_SCAN_RANGE}
+        # for x in range(1, self._HEIGHT_SCALE + 1, self._SCAN_RANGE):
+        #     for y in range(1, self._WIDTH_SCALE + 1, self._SCAN_RANGE):
+        #         self._coords = self._searchZone((x, y))
 
-        # search sector in chuncks of size {_SCAN_RANGE}x{_SCAN_RANGE}
-        for x in range(1, self._HEIGHT_SCALE + 1, self._SCAN_RANGE):
-            for y in range(1, self._WIDTH_SCALE + 1, self._SCAN_RANGE):
-                self._coords = self._searchZone((x, y))
+        #         # coordinates found, stop search
+        #         if self._coords is not None:
+        #             print(f"RC found in sector '{self._sectorCode}' at coordinates ({self._coords[0]}, {self._coords[1]})")
+        #             break
 
-                # coordinates found, stop search
-                if self._coords is not None:
-                    print(f"RC found in sector '{self._sectorCode}' at coordinates ({self._coords[0]}, {self._coords[1]})")
-                    break
+        #     if self._coords is not None:
+        #         break
 
-            if self._coords is not None:
-                break
+        # if not self._coords:
+        #     self._data[sectorCode] = None
 
-        if not self._coords:
-            data[sectorCode] = None
+        #     write_data(self._data)
 
-            write_data(data)
+        #     moveCursor(self._INFO_POS + 2, 0)
+        #     print("No Remote Controller found. Sector marked as lost.")
+        #     print("Press enter to continue.")
+        #     waitForEnter()
 
-            moveCursor(self._INFO_POS + 2, 0)
-            print("No Remote Controller found. Sector marked as lost.")
-            print("Press enter to continue.")
-            waitForEnter()
+        #     raise self.NoRCFoundError
 
-            raise self.NoRCFoundError
+        # print("Press enter to proceed with connection test.", end='', flush=True)
+        # waitForEnter()
 
-        print("Press enter to proceed with connection test.", end='', flush=True)
-        waitForEnter()
+        # # test connection to remote controller
+        # cls()
+        # connectionInfo = test_connection(self._sectorCode, self._coords)
+        # self._connectionFailRate = connectionInfo[0] / 10
+        # self._MTTR = connectionInfo[1]
+        # moveCursor(3, 1)
+        # print(f"Connection strength: {100 - connectionInfo[0] * 10}%\nMTTR: {self._MTTR} attempt{'s' if self._MTTR != 1 else ''}\n")
+        # print(f"Connection assesment: {self._assessConnection()}")
+        # print("Continue with this Remote Controller? Selecting 'No' will mark sector as lost.")
 
-        # test connection to remote controller
-        cls()
-        connectionInfo = test_connection(self._sectorCode, self._coords)
-        self._connectionFailRate = connectionInfo[0] / 10
-        self._MTTR = connectionInfo[1]
-        moveCursor(3, 1)
-        print(f"Connection strength: {100 - connectionInfo[0] * 10}%\nMTTR: {self._MTTR} attempt{'s' if self._MTTR != 1 else ''}\n")
-        print(f"Connection assesment: {self._assessConnection()}")
-        print("Continue with this Remote Controller? Selecting 'No' will mark sector as lost.")
+        # rebindCommands = {command: None for command in ConsoleListInterface.getInternalCommands() if command not in [key.UP, key.DOWN, key.LEFT, key.RIGHT]}
+        # _, choice = ConsoleListInterface(["Yes", "No"], [key.ENTER], limits={ConsoleListInterface.TOP: 8}, shownColumns=1, rebindCommands=rebindCommands, disableHelp=True, clearOnPrintList=False).interact()
 
-        rebindCommands = {command: None for command in ConsoleListInterface.getInternalCommands() if command not in [key.UP, key.DOWN, key.LEFT, key.RIGHT]}
-        _, choice = ConsoleListInterface(["Yes", "No"], [key.ENTER], limits={ConsoleListInterface.TOP: 8}, shownColumns=1, rebindCommands=rebindCommands, disableHelp=True, clearOnPrintList=False).interact()
+        # if choice == 1:
+        #     moveCursor(11, 1)
+        #     print(f"Sector {self._sectorCode} marked as lost.")
+        #     self._data[sectorCode] = None
+        #     write_data(self._data)
 
-        if choice == 1:
-            moveCursor(11, 1)
-            print(f"Sector {self._sectorCode} marked as lost.")
-            data[sectorCode] = None
-            write_data(data)
-
-            raise self.UserRefusalError
+        #     raise self.UserRefusalError
 
     def run(self):
         """Run Remote Controller protocol."""
@@ -176,8 +184,18 @@ class RemoteController:
             self._CONNECTION: self._ACTIVE
         }
 
-        moveCursor(self._INFO_POS, 1)
-        print(self._status)
+        # set to False to stop all threads from running
+        self._keepRunning = True
+
+        # printQueue structure: ((x, y), text), where x and y are the position for moveCursor and text is text to be printed
+        self._printQueue = queue.Queue(maxsize=1)
+        self._threads = [Thread(target=self._printThread)]
+
+        # start all threads
+        for thread in self._threads:
+            thread.start()
+
+        self._printQueue.put(((self._INFO_POS + 1, 1), str(self._status)))
 
         while True:
             try:
@@ -187,13 +205,18 @@ class RemoteController:
                 command = key.CTRL_C
 
             if command == key.ESC:
+                # tell all threads to stop running
+                self._keepRunning = False
+                # wait for all threads to finish
+                for thread in self._threads:
+                    thread.join()
                 break
 
             if command in self._DIRECTIONS:
                 self._status[self._SPEEDX] = min(max(self._status[self._SPEEDX] + self._DIRECTIONS[command][0], self._MIN_SPEED), self._MAX_SPEED)
                 self._status[self._SPEEDY] = min(max(self._status[self._SPEEDY] + self._DIRECTIONS[command][1], self._MIN_SPEED), self._MAX_SPEED)
                 moveCursor(self._INFO_POS, 1)
-                print(str(self._status) + 3 * ' ') # empty spaces to avoid double '}'
+                self._printQueue.put(((self._INFO_POS + 1, 1), str(self._status) + 3 * ' ')) # empty spaces to avoid double '}'
 
 
     def _printMap(self):
@@ -253,16 +276,9 @@ class RemoteController:
                         moveCursor(rcx + 1, rcy + 1)
                         print(self._EMPTY_SCAN)
 
-                        # clear scann coordinates output 
-                        # moveCursor(self._INFO_POS + 1, 0)
-                        # print(len(str({"scanx": rcx, "scany": rcy})) * ' ')
-
                         # # clear handshake output
                         moveCursor(self._INFO_POS + 2, 0)
                         print(' ' * len("Handshake attempt") + 3 * ('\n' + ' ' * len("pingx: ping successful")))
-
-                # moveCursor(self._INFO_POS + 1, 0)
-                # print(len(str({"scanx": rcx, "scany": rcy})) * ' ')
 
         # clear scan area
         for pos in range(1, self._SCAN_RANGE + 1):
@@ -318,3 +334,22 @@ class RemoteController:
 
         # return new coords
         return (x, y)
+
+    def _printThread(self):
+        """Run the printing Thread for the map interface."""
+
+        while self._keepRunning:
+            try:
+                printInfo = self._printQueue.get(block=False)
+            except queue.Empty:
+                pass
+            else:
+                try: 
+                    x = printInfo[0][0]
+                    y = printInfo[0][1]
+                    text = printInfo[1]
+
+                    moveCursor(x, y)
+                    print(text, end='', flush=True)
+                except:
+                    raise self.PrintQueueError
